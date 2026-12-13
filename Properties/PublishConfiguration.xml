@@ -1,0 +1,34 @@
+<Publish>
+	<ModId Value="" />
+	<DisplayName Value="StaggeredDispatch" />
+	<ShortDescription Value="Staggers transit vehicle dispatches per line (auto by stops reached or fixed interval) to prevent depot exit gridlock." />
+	<LongDescription>
+StaggeredDispatch prevents all transit vehicles on a newly created or scaled-up line from spawning simultaneously and clogging depot exits in Cities: Skylines II.
+
+## Features
+- **Auto (By Stops Reached) [Default]**: Tracks the most recently dispatched vehicle on each route and automatically dispatches the next vehicle once it reaches the N-th stop (configurable 1-10 stops; e.g., 1 = after 1st stop, 2 = after 2nd stop).
+- **Fixed Time Interval**: Enforces a minimum cooldown (5-120 seconds) between consecutive dispatches on the same route.
+- **Immediate First Vehicle**: Optional setting to dispatch the first vehicle immediately when a line has 0 active vehicles.
+- **Native In-Game Options UI**: Configure live under **Options -&gt; StaggeredDispatch** with no restart required.
+- **Multi-Language Support**: Built-in English, Simplified Chinese (zh-HANS), and Traditional Chinese (zh-HANT).
+
+---
+
+## 中文说明（错峰发车）
+防止新建线路或调高配车数时车库同一秒放出全部车辆导致车库门口堵死。
+- **自动按站点识别（默认）**：追踪上一班车，到达第 N 站（1~10 站可调）后自动放行下一辆车。
+- **固定时间间隔**：支持切换为按固定秒数（5~120 秒）错峰发车。
+- **游戏内实时调节**：在 **设置选项 -&gt; StaggeredDispatch 错峰发车** 中修改后立即生效，无需重启游戏。
+	</LongDescription>
+	<Thumbnail Value="Properties/Thumbnail.png" />
+	<Tag Value="Code Mod" />
+	<ForumLink Value="" />
+	<ModVersion Value="1.0.0" />
+	<GameVersion Value="1.7.*" />
+	<ChangeLog>
+- Initial release (v1.0.0)
+- Added Auto (By Stops Reached) and Fixed Time Interval dispatch modes
+- Added native in-game Options UI with zh-HANS, zh-HANT, and en-US localization
+	</ChangeLog>
+	<ExternalLink Type="github" Url="https://github.com/Hydrooxzgen/StaggeredDispatch" />
+</Publish>
