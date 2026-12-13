@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Colossal.IO.AssetDatabase;
 using Colossal.Localization;
@@ -18,10 +19,11 @@ namespace StaggeredDispatch
 
         public static Setting ActiveSetting { get; private set; }
 
-        private readonly List<(string LocaleId, MemorySource Source)> _localeSources = new();
+        private List<(string LocaleId, MemorySource Source)> _localeSources;
 
         public void OnLoad(UpdateSystem updateSystem)
         {
+            _localeSources = new List<(string LocaleId, MemorySource Source)>();
             ActiveSetting = new Setting(this);
             ActiveSetting.RegisterInOptionsUI();
 
@@ -44,18 +46,29 @@ namespace StaggeredDispatch
 
         public void OnDispose()
         {
-            var localizationManager = GameManager.instance?.localizationManager;
-            if (localizationManager != null)
+            try
             {
-                foreach (var (localeId, source) in _localeSources)
+                if (_localeSources != null)
                 {
-                    localizationManager.RemoveSource(localeId, source);
+                    var localizationManager = GameManager.instance?.localizationManager;
+                    if (localizationManager != null)
+                    {
+                        foreach (var (localeId, source) in _localeSources)
+                        {
+                            localizationManager.RemoveSource(localeId, source);
+                        }
+                    }
+                    _localeSources.Clear();
+                    _localeSources = null;
                 }
-            }
-            _localeSources.Clear();
 
-            ActiveSetting?.UnregisterInOptionsUI();
-            ActiveSetting = null;
+                ActiveSetting?.UnregisterInOptionsUI();
+                ActiveSetting = null;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+            }
         }
     }
 }
