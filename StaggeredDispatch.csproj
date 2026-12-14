@@ -46,6 +46,10 @@
       <HintPath>$(ManagedDir)\Unity.Collections.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Unity.Mathematics">
+      <HintPath>$(ManagedDir)\Unity.Mathematics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <Target Name="DeployMod" AfterTargets="Build">

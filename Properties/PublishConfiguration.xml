@@ -1,6 +1,6 @@
 <Publish>
-	<ModId Value="" />
-	<DisplayName Value="StaggeredDispatch" />
+	<ModId Value="172011" />
+	<DisplayName Value="Staggered Dispatch" />
 	<ShortDescription Value="Staggers transit vehicle dispatches per line (auto by stops reached or fixed interval) to prevent depot exit gridlock." />
 	<LongDescription>
 StaggeredDispatch prevents all transit vehicles on a newly created or scaled-up line from spawning simultaneously and clogging depot exits in Cities: Skylines II.

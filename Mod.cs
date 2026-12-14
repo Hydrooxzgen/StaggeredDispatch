@@ -41,7 +41,7 @@ namespace StaggeredDispatch
             AssetDatabase.global.LoadSettings(nameof(StaggeredDispatch), ActiveSetting, new Setting(this));
             updateSystem.UpdateBefore<StaggeredDispatchSystem, TransportVehicleDispatchSystem>(SystemUpdatePhase.GameSimulation);
 
-            Log.Info($"StaggeredDispatch loaded (Enabled={ActiveSetting.Enabled}, Mode={ActiveSetting.Mode}, Stops={ActiveSetting.StopsBeforeNextDispatch}, Interval={ActiveSetting.DispatchIntervalSeconds}s).");
+            Log.Info($"StaggeredDispatch loaded (Enabled={ActiveSetting.Enabled}, Mode={ActiveSetting.Mode}, Stops={ActiveSetting.StopsBeforeNextDispatch}, Interval={ActiveSetting.DispatchIntervalSeconds}s, DepotStagger={ActiveSetting.EnableDepotStagger}, DepotInterval={ActiveSetting.DepotDispatchIntervalSeconds}s, DepotCongestionHold={ActiveSetting.HoldWhenDepotExitCongested}).");
         }
 
         public void OnDispose()
