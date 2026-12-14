@@ -4,7 +4,9 @@ A native **Cities: Skylines II** mod that prevents all transit vehicles on a new
 
 一个用于《**都市：天际线 2 (Cities: Skylines II)**》的原生模组，用于防止新建线路、增加配车或多条线路共用同一车库时车辆一窝蜂同时出库，从而避免车库门口与路口堵死。
 
-[中文说明](#中文说明) | [English](#english)
+[中文说明](#中文说明) | [English](#english) | [Paradox Mods 下载 (ID: 172011)](https://mods.paradoxplaza.com/mods/172011/Windows)
+
+[![Paradox Mods](https://img.shields.io/badge/Paradox%20Mods-Staggered%20Dispatch%20(172011)-blue)](https://mods.paradoxplaza.com/mods/172011/Windows)
 
 ---
 
@@ -27,6 +29,13 @@ A native **Cities: Skylines II** mod that prevents all transit vehicles on a new
 - **多语言支持**：内置简体中文（`zh-HANS`）、繁体中文（`zh-HANT`）与英文（`en-US`）界面翻译。
 
 ### 安装方法
+
+#### 方式一：Paradox Mods 一键订阅（推荐）
+* 前往 Paradox Mods 官方页面订阅并启用（Mod ID：`172011`）：
+  👉 https://mods.paradoxplaza.com/mods/172011/Windows
+* 也可直接在《都市：天际线 2》游戏内 **Paradox Mods** 或 **Skyve** 中搜索 `Staggered Dispatch` 订阅启用。
+
+#### 方式二：手动本地安装
 1. 将编译好的 `StaggeredDispatch.dll` 复制到游戏本地模组目录：
    ```text
    %USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\StaggeredDispatch\StaggeredDispatch.dll
@@ -73,6 +82,13 @@ In vanilla **Cities: Skylines II**, creating a new transit line, scaling up a li
 - **Multi-Language Support**: Includes built-in localization for `en-US`, `zh-HANS`, and `zh-HANT`.
 
 ### Installation
+
+#### Option 1: Paradox Mods (Recommended)
+* Subscribe on the official Paradox Mods page (Mod ID: `172011`):
+  https://mods.paradoxplaza.com/mods/172011/Windows
+* Or search for `Staggered Dispatch` directly in the in-game **Paradox Mods** browser or **Skyve**.
+
+#### Option 2: Manual Local Installation
 1. Copy `StaggeredDispatch.dll` into your local Cities: Skylines II Mods folder:
    ```text
    %USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\StaggeredDispatch\StaggeredDispatch.dll

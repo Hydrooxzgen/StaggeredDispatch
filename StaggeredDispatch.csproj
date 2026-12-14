@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>StaggeredDispatch</AssemblyName>
+    <Version>1.1.0</Version>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>MSB3277</NoWarn>
@@ -52,7 +53,7 @@
     </Reference>
   </ItemGroup>
 
-  <Target Name="DeployMod" AfterTargets="Build">
+  <Target Name="DeployMod" AfterTargets="Build" Condition="'$(DeployLocalMod)' == 'true'">
     <MakeDir Directories="$(LocalModsDir)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(LocalModsDir)\StaggeredDispatch.dll" OverwriteReadOnlyFiles="true" />
   </Target>

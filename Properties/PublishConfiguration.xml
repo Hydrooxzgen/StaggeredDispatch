@@ -1,34 +1,38 @@
 <Publish>
 	<ModId Value="172011" />
 	<DisplayName Value="Staggered Dispatch" />
-	<ShortDescription Value="Staggers transit vehicle dispatches per line (auto by stops reached or fixed interval) to prevent depot exit gridlock." />
+	<ShortDescription Value="Staggers transit vehicle dispatches per line and across lines sharing a depot (with depot-exit congestion hold) to prevent gridlock." />
 	<LongDescription>
-StaggeredDispatch prevents all transit vehicles on a newly created or scaled-up line from spawning simultaneously and clogging depot exits in Cities: Skylines II.
+StaggeredDispatch prevents all transit vehicles on a newly created or scaled-up line—or across multiple lines sharing the same depot—from spawning simultaneously and clogging depot exits in Cities: Skylines II.
 
 ## Features
 - **Auto (By Stops Reached) [Default]**: Tracks the most recently dispatched vehicle on each route and automatically dispatches the next vehicle once it reaches the N-th stop (configurable 1-10 stops; e.g., 1 = after 1st stop, 2 = after 2nd stop).
 - **Fixed Time Interval**: Enforces a minimum cooldown (5-120 seconds) between consecutive dispatches on the same route.
-- **Immediate First Vehicle**: Optional setting to dispatch the first vehicle immediately when a line has 0 active vehicles.
+- **Cross-Line Shared Depot Staggering [New]**: Enforces a minimum dispatch interval (2-60 seconds, default 5s) across different transit lines sharing the same depot so multiple first-vehicles do not spawn together at the depot exit.
+- **Depot Exit Congestion Hold [New]**: Automatically pauses new dispatches from a depot when one of its vehicles is continuously blocked within 100 m of the depot exit (excluding red lights, speed limits, and station boarding).
+- **Immediate First Vehicle**: Optional setting to dispatch the first vehicle immediately when a line has 0 active vehicles (still respects shared depot staggering if enabled).
 - **Native In-Game Options UI**: Configure live under **Options -&gt; StaggeredDispatch** with no restart required.
 - **Multi-Language Support**: Built-in English, Simplified Chinese (zh-HANS), and Traditional Chinese (zh-HANT).
 
 ---
 
 ## 中文说明（错峰发车）
-防止新建线路或调高配车数时车库同一秒放出全部车辆导致车库门口堵死。
+防止新建线路、调高配车数或多条线路共用同一车库时，车辆同一秒涌出导致车库门口与路口堵死。
 - **自动按站点识别（默认）**：追踪上一班车，到达第 N 站（1~10 站可调）后自动放行下一辆车。
 - **固定时间间隔**：支持切换为按固定秒数（5~120 秒）错峰发车。
+- **同车库跨线路错峰（新增）**：多条线路共用同一车库时，不同线路之间也会错开出库（2~60 秒可调，默认 5 秒），防止多个首车同时堵在车库门口。
+- **车库出口拥堵暂缓（新增）**：检测到车库出口 100 米内有本车库车辆持续被堵（排除等红灯与正常停站）时，暂缓该车库发车，待出口疏通后再放行。
 - **游戏内实时调节**：在 **设置选项 -&gt; StaggeredDispatch 错峰发车** 中修改后立即生效，无需重启游戏。
 	</LongDescription>
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<Tag Value="Code Mod" />
 	<ForumLink Value="" />
-	<ModVersion Value="1.0.0" />
+	<ModVersion Value="1.1.0" />
 	<GameVersion Value="1.7.*" />
 	<ChangeLog>
-- Initial release (v1.0.0)
-- Added Auto (By Stops Reached) and Fixed Time Interval dispatch modes
-- Added native in-game Options UI with zh-HANS, zh-HANT, and en-US localization
+- Added Cross-Line Shared Depot Staggering (2-60s interval, default 5s) so multiple lines sharing the same depot do not spawn vehicles simultaneously.
+- Added Depot Exit Congestion Hold to pause dispatches from a depot when one of its vehicles is continuously blocked within 100 m of the depot exit (excluding red lights, speed limits, and station boarding).
+- Added Shared Depot Staggering settings group in Options UI with zh-HANS, zh-HANT, and en-US localization.
 	</ChangeLog>
 	<ExternalLink Type="github" Url="https://github.com/Hydrooxzgen/StaggeredDispatch" />
 </Publish>

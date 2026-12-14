@@ -9,7 +9,8 @@ $ErrorActionPreference = "Stop"
 
 $projectFile = Join-Path $PSScriptRoot "StaggeredDispatch.csproj"
 $configFile = Join-Path $PSScriptRoot "Properties\PublishConfiguration.xml"
-$contentFolder = Join-Path $env:USERPROFILE "AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\StaggeredDispatch"
+$buildDll = Join-Path $PSScriptRoot "bin\Release\netstandard2.1\StaggeredDispatch.dll"
+$publishContentFolder = Join-Path $PSScriptRoot "obj\PublishContent"
 
 if ($Command -ne "Update") {
     Write-Host "Building StaggeredDispatch (Release)..." -ForegroundColor Cyan
@@ -17,6 +18,16 @@ if ($Command -ne "Update") {
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
     }
+
+    if (-not (Test-Path $buildDll)) {
+        throw "Built DLL not found at: $buildDll"
+    }
+
+    if (Test-Path $publishContentFolder) {
+        Remove-Item $publishContentFolder -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $publishContentFolder -Force | Out-Null
+    Copy-Item $buildDll (Join-Path $publishContentFolder "StaggeredDispatch.dll") -Force
 }
 
 $modPublisher = [System.Environment]::GetEnvironmentVariable("CSII_MODPUBLISHERPATH", "User")
@@ -36,7 +47,7 @@ $env:DOTNET_ROLL_FORWARD = "Major"
 
 $publisherArgs = @($Command, $configFile)
 if ($Command -ne "Update") {
-    $publisherArgs += @("-c", $contentFolder)
+    $publisherArgs += @("-c", $publishContentFolder)
 }
 $publisherArgs += "-v"
 
