@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Colossal.IO.AssetDatabase;
 using Colossal.Localization;
 using Colossal.Logging;
@@ -18,12 +19,18 @@ namespace StaggeredDispatch
         public static readonly ILog Log = LogManager.GetLogger(nameof(StaggeredDispatch)).SetShowsErrorsInUI(false);
 
         public static Setting ActiveSetting { get; private set; }
+        public static LineOverrideStore LineStore { get; private set; }
+        public static bool IsLocalDevBuild { get; private set; }
 
         private List<(string LocaleId, MemorySource Source)> _localeSources;
 
         public void OnLoad(UpdateSystem updateSystem)
         {
             _localeSources = new List<(string LocaleId, MemorySource Source)>();
+            IsLocalDevBuild = DetectLocalDevBuild(this);
+            LineStore = new LineOverrideStore();
+            LineStore.Load();
+
             ActiveSetting = new Setting(this);
             ActiveSetting.RegisterInOptionsUI();
 
@@ -41,7 +48,12 @@ namespace StaggeredDispatch
             AssetDatabase.global.LoadSettings(nameof(StaggeredDispatch), ActiveSetting, new Setting(this));
             updateSystem.UpdateBefore<StaggeredDispatchSystem, TransportVehicleDispatchSystem>(SystemUpdatePhase.GameSimulation);
 
-            Log.Info($"StaggeredDispatch loaded (Enabled={ActiveSetting.Enabled}, Mode={ActiveSetting.Mode}, Stops={ActiveSetting.StopsBeforeNextDispatch}, Interval={ActiveSetting.DispatchIntervalSeconds}s, DepotStagger={ActiveSetting.EnableDepotStagger}, DepotInterval={ActiveSetting.DepotDispatchIntervalSeconds}s, DepotCongestionHold={ActiveSetting.HoldWhenDepotExitCongested}).");
+            Log.Info(
+                $"StaggeredDispatch v1.2.0 ({(IsLocalDevBuild ? "Dev" : "Paradox")}) loaded (Enabled={ActiveSetting.Enabled}, Mode={ActiveSetting.Mode}, " +
+                $"Stops={ActiveSetting.StopsBeforeNextDispatch}, Interval={ActiveSetting.DispatchIntervalSeconds}s, " +
+                $"DepotStagger={ActiveSetting.EnableDepotStagger}, DepotInterval={ActiveSetting.DepotDispatchIntervalSeconds}s, " +
+                $"DepotCongestionHold={ActiveSetting.HoldWhenDepotExitCongested}, FirstStopHold={ActiveSetting.HoldWhenFirstStopOccupied}, " +
+                $"Unbunching={ActiveSetting.EnableStationUnbunching}, LineOverrides={LineStore.TotalOverrideCount}).");
         }
 
         public void OnDispose()
@@ -64,10 +76,32 @@ namespace StaggeredDispatch
 
                 ActiveSetting?.UnregisterInOptionsUI();
                 ActiveSetting = null;
+                LineStore = null;
+                IsLocalDevBuild = false;
             }
             catch (Exception ex)
             {
                 Log.Error(ex);
+            }
+        }
+
+        private static bool DetectLocalDevBuild(IMod mod)
+        {
+            try
+            {
+                var modManager = GameManager.instance?.modManager;
+                if (modManager != null && modManager.TryGetExecutableAsset(mod, out var asset) && asset != null)
+                {
+                    return asset.isLocal;
+                }
+
+                string location = Assembly.GetExecutingAssembly().Location;
+                return string.IsNullOrEmpty(location) ||
+                       location.IndexOf("mods_subscribed", StringComparison.OrdinalIgnoreCase) < 0;
+            }
+            catch
+            {
+                return false;
             }
         }
     }

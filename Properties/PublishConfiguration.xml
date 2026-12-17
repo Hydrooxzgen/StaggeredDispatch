@@ -1,38 +1,38 @@
 <Publish>
 	<ModId Value="172011" />
 	<DisplayName Value="Staggered Dispatch" />
-	<ShortDescription Value="Staggers transit vehicle dispatches per line and across lines sharing a depot (with depot-exit congestion hold) to prevent gridlock." />
+	<ShortDescription Value="Full transit anti-bunching &amp; anti-jam mod: staggered dispatch, shared depot pacing, turnaround occupancy hold, dynamic station unbunching, and per-line config." />
 	<LongDescription>
-StaggeredDispatch prevents all transit vehicles on a newly created or scaled-up line—or across multiple lines sharing the same depot—from spawning simultaneously and clogging depot exits in Cities: Skylines II.
+StaggeredDispatch prevents transit vehicles from spawning simultaneously, jamming first-stop turnaround tracks, or bunching up on routes in Cities: Skylines II — with full per-line configuration in the Options menu.
 
 ## Features
-- **Auto (By Stops Reached) [Default]**: Tracks the most recently dispatched vehicle on each route and automatically dispatches the next vehicle once it reaches the N-th stop (configurable 1-10 stops; e.g., 1 = after 1st stop, 2 = after 2nd stop).
-- **Fixed Time Interval**: Enforces a minimum cooldown (5-120 seconds) between consecutive dispatches on the same route.
-- **Cross-Line Shared Depot Staggering [New]**: Enforces a minimum dispatch interval (2-60 seconds, default 5s) across different transit lines sharing the same depot so multiple first-vehicles do not spawn together at the depot exit.
-- **Depot Exit Congestion Hold [New]**: Automatically pauses new dispatches from a depot when one of its vehicles is continuously blocked within 100 m of the depot exit (excluding red lights, speed limits, and station boarding).
-- **Immediate First Vehicle**: Optional setting to dispatch the first vehicle immediately when a line has 0 active vehicles (still respects shared depot staggering if enabled).
-- **Native In-Game Options UI**: Configure live under **Options -&gt; StaggeredDispatch** with no restart required.
+- **Departure-Based Stop Trigger (Default)** or **Fixed Time Interval**: Waits until the previous vehicle finishes boarding/turning around and leaves the N-th stop (1-10 stops) before dispatching the next vehicle, or enforces a fixed cooldown (5-120s).
+- **Cross-Line Shared Depot Staggering &amp; Exit Congestion Hold**: Enforces a minimum interval (2-60s) across lines sharing the same depot and pauses dispatches when a depot vehicle is blocked within 100 m of the depot exit.
+- **First-Stop / Turnaround Occupancy Hold [New]**: Holds new dispatches while a returning or same-rail vehicle is occupying the line's first stop / turnaround area, preventing head-on jams without deleting vehicles.
+- **Dynamic Station Unbunching [New]**: Gently extends station dwell time when a vehicle catches up too closely behind the preceding vehicle, with automatic early release if full, blocking traffic behind, or another same-line vehicle approaches.
+- **Per-Line Independent Config [New]**: Configure individual transit lines directly in **Options -&gt; StaggeredDispatch -&gt; Per-Line Config** (live-effective, saved cleanly in `ModsData` without touching `.cok` save files).
 - **Multi-Language Support**: Built-in English, Simplified Chinese (zh-HANS), and Traditional Chinese (zh-HANT).
 
 ---
 
 ## 中文说明（错峰发车）
-防止新建线路、调高配车数或多条线路共用同一车库时，车辆同一秒涌出导致车库门口与路口堵死。
-- **自动按站点识别（默认）**：追踪上一班车，到达第 N 站（1~10 站可调）后自动放行下一辆车。
-- **固定时间间隔**：支持切换为按固定秒数（5~120 秒）错峰发车。
-- **同车库跨线路错峰（新增）**：多条线路共用同一车库时，不同线路之间也会错开出库（2~60 秒可调，默认 5 秒），防止多个首车同时堵在车库门口。
-- **车库出口拥堵暂缓（新增）**：检测到车库出口 100 米内有本车库车辆持续被堵（排除等红灯与正常停站）时，暂缓该车库发车，待出口疏通后再放行。
-- **游戏内实时调节**：在 **设置选项 -&gt; StaggeredDispatch 错峰发车** 中修改后立即生效，无需重启游戏。
+全链路防扎堆、防顶牛、防串车：支持出库错峰、同车库跨线错峰、首站掉头避让、站台动态防串车与单线路独立配置。
+- **离站触发 / 固定间隔**：上一班车完成上下客并**离开**第 N 站（1~10 站）后再放下一辆，或按固定秒数（5~120 秒）发车。
+- **同车库跨线路错峰 &amp; 出口拥堵暂缓**：共用车库的不同线路间错开出库（2~60 秒），车库出口 100 米内堵车时自动暂缓放行。
+- **首站 / 掉头站占用避让（新增）**：发车前检测首站及轨交掉头区是否被回程车或同轨车辆占用，避免新车进站顶牛，**无需删车**。
+- **站台动态防串车（新增）**：追近前车时柔和延长停站等待时间拉开间距；若满载、后方被堵或后车进站则立即提前放行。
+- **单线路独立配置（新增）**：在 **设置选项 -&gt; StaggeredDispatch -&gt; 单线路独立配置** 中直接按线路单独覆盖规则，实时生效、零存档污染。
 	</LongDescription>
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<Tag Value="Code Mod" />
 	<ForumLink Value="" />
-	<ModVersion Value="1.1.0" />
+	<ModVersion Value="1.2.0" />
 	<GameVersion Value="1.7.*" />
 	<ChangeLog>
-- Added Cross-Line Shared Depot Staggering (2-60s interval, default 5s) so multiple lines sharing the same depot do not spawn vehicles simultaneously.
-- Added Depot Exit Congestion Hold to pause dispatches from a depot when one of its vehicles is continuously blocked within 100 m of the depot exit (excluding red lights, speed limits, and station boarding).
-- Added Shared Depot Staggering settings group in Options UI with zh-HANS, zh-HANT, and en-US localization.
+- Improved AutoByStops trigger to wait until the tracked vehicle completes boarding/turnaround and departs the stop.
+- Added First-Stop / Turnaround Occupancy Hold to prevent newly dispatched vehicles from jamming returning vehicles at Stop #1 without deleting any vehicles.
+- Added Dynamic Station Unbunching (adjustable target headway %, max dwell time, and early release when full, blocking traffic behind, or another vehicle approaches).
+- Added Per-Line Independent Config tab in Options UI with live-effective overrides saved safely per city in ModsData\StaggeredDispatch\LineOverrides.json.
 	</ChangeLog>
 	<ExternalLink Type="github" Url="https://github.com/Hydrooxzgen/StaggeredDispatch" />
 </Publish>
