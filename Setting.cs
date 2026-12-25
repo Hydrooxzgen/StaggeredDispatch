@@ -24,6 +24,7 @@ namespace StaggeredDispatch
     [SettingsUIGroupOrder(
         kMainGroup,
         kDepotGroup,
+        kHubGroup,
         kUnbunchGroup,
         kMiscGroup,
         kPerLineSelectGroup,
@@ -31,6 +32,7 @@ namespace StaggeredDispatch
     [SettingsUIShowGroupName(
         kMainGroup,
         kDepotGroup,
+        kHubGroup,
         kUnbunchGroup,
         kMiscGroup,
         kPerLineSelectGroup,
@@ -42,6 +44,7 @@ namespace StaggeredDispatch
 
         public const string kMainGroup = "DispatchSettings";
         public const string kDepotGroup = "DepotStaggerSettings";
+        public const string kHubGroup = "SharedHubSettings";
         public const string kUnbunchGroup = "UnbunchingSettings";
         public const string kMiscGroup = "MiscSettings";
 
@@ -96,6 +99,18 @@ namespace StaggeredDispatch
 
         [SettingsUISection(kSection, kDepotGroup)]
         public bool HoldWhenFirstStopOccupied { get; set; }
+
+        [SettingsUISection(kSection, kHubGroup)]
+        public bool EnableSharedHubDispatch { get; set; }
+
+        [SettingsUISlider(min = 3, max = 60, step = 1, scalarMultiplier = 1, unit = Unit.kInteger)]
+        [SettingsUIHideByCondition(typeof(Setting), nameof(IsSharedHubDispatchDisabled))]
+        [SettingsUISection(kSection, kHubGroup)]
+        public int HubDispatchIntervalSeconds { get; set; }
+
+        [SettingsUIHideByCondition(typeof(Setting), nameof(IsSharedHubDispatchDisabled))]
+        [SettingsUISection(kSection, kHubGroup)]
+        public bool HoldWhenHubCongested { get; set; }
 
         [SettingsUISection(kSection, kUnbunchGroup)]
         public bool EnableStationUnbunching { get; set; }
@@ -299,6 +314,8 @@ namespace StaggeredDispatch
 
         public bool IsDepotStaggerDisabled() => !EnableDepotStagger;
 
+        public bool IsSharedHubDispatchDisabled() => !EnableSharedHubDispatch;
+
         public bool IsUnbunchingDisabled() => !EnableStationUnbunching;
 
         public bool HasNoSelectedLine()
@@ -457,6 +474,9 @@ namespace StaggeredDispatch
             DepotDispatchIntervalSeconds = 5;
             HoldWhenDepotExitCongested = true;
             HoldWhenFirstStopOccupied = true;
+            EnableSharedHubDispatch = true;
+            HubDispatchIntervalSeconds = 10;
+            HoldWhenHubCongested = true;
             EnableStationUnbunching = true;
             UnbunchingHeadwayPercent = 75;
             UnbunchingMaxHoldSeconds = 25;
@@ -480,6 +500,7 @@ namespace StaggeredDispatch
                         { GetOptionTabLocaleID(kPerLineSection), "单线路独立配置" },
                         { GetOptionGroupLocaleID(kMainGroup), "发车调度设置" },
                         { GetOptionGroupLocaleID(kDepotGroup), "车库与首站防堵" },
+                        { GetOptionGroupLocaleID(kHubGroup), "共享枢纽跨线智能调度" },
                         { GetOptionGroupLocaleID(kUnbunchGroup), "站台动态防串车" },
                         { GetOptionGroupLocaleID(kMiscGroup), "其他与日志" },
                         { GetOptionGroupLocaleID(kPerLineSelectGroup), "选择要配置的线路" },
@@ -506,6 +527,13 @@ namespace StaggeredDispatch
                         { GetOptionDescLocaleID(nameof(HoldWhenDepotExitCongested)), "检测到车库出口 100 米内有本车库车辆持续被堵（排除等红灯和正常停站）时，暂缓该车库所有线路发车，待出口疏通后再放行。" },
                         { GetOptionLabelLocaleID(nameof(HoldWhenFirstStopOccupied)), "首站 / 掉头站占用避让" },
                         { GetOptionDescLocaleID(nameof(HoldWhenFirstStopOccupied)), "发车前若检测到首站（或轨交掉头区）正被本线回程车或同轨车辆占用，则暂缓出库，避免新车进站与正在掉头的车辆顶牛，无需删车。" },
+
+                        { GetOptionLabelLocaleID(nameof(EnableSharedHubDispatch)), "启用共享枢纽跨线智能调度" },
+                        { GetOptionDescLocaleID(nameof(EnableSharedHubDispatch)), "自动识别共用同一座换乘大站/枢纽的多条同类型线路（例如 4 条地铁共用同站），综合所有关联线路的路况错峰放车、缺车少车优先，并在站台防串车时主动避让关联线路来车。" },
+                        { GetOptionLabelLocaleID(nameof(HubDispatchIntervalSeconds)), "共享枢纽跨线发车间隔（秒）" },
+                        { GetOptionDescLocaleID(nameof(HubDispatchIntervalSeconds)), "共用同一个枢纽的多条线路之间，两次放行新车的最小间隔时间（即使来自不同车库也会错开；1 倍速下约 1 秒 = 60 模拟帧）。" },
+                        { GetOptionLabelLocaleID(nameof(HoldWhenHubCongested)), "枢纽咽喉拥堵时暂缓关联线路发车" },
+                        { GetOptionDescLocaleID(nameof(HoldWhenHubCongested)), "检测到共享枢纽周围 150 米咽喉道岔区有任意关联线路车辆持续受阻（排除等红灯与正常停站）时，自动暂缓该枢纽所有关联线路的新车出库，待疏通后再放行。" },
 
                         { GetOptionLabelLocaleID(nameof(EnableStationUnbunching)), "启用站台动态防串车" },
                         { GetOptionDescLocaleID(nameof(EnableStationUnbunching)), "车辆在途追尾靠近前车时，通过动态延长停站等待时间柔和拉开间隔，避免几辆车扎堆跑。" },
@@ -551,6 +579,7 @@ namespace StaggeredDispatch
                         { GetOptionTabLocaleID(kPerLineSection), "單路線獨立設定" },
                         { GetOptionGroupLocaleID(kMainGroup), "發車調度設定" },
                         { GetOptionGroupLocaleID(kDepotGroup), "車庫與首站防堵" },
+                        { GetOptionGroupLocaleID(kHubGroup), "共享樞紐跨線智慧調度" },
                         { GetOptionGroupLocaleID(kUnbunchGroup), "站台動態防串車" },
                         { GetOptionGroupLocaleID(kMiscGroup), "其他與日誌" },
                         { GetOptionGroupLocaleID(kPerLineSelectGroup), "選擇要設定的路線" },
@@ -577,6 +606,13 @@ namespace StaggeredDispatch
                         { GetOptionDescLocaleID(nameof(HoldWhenDepotExitCongested)), "偵測到車庫出口 100 公尺內有本車庫車輛持續受阻（排除等紅燈與正常停站）時，暫緩該車庫所有路線發車，待出口疏通後再放行。" },
                         { GetOptionLabelLocaleID(nameof(HoldWhenFirstStopOccupied)), "首站 / 掉頭站佔用避讓" },
                         { GetOptionDescLocaleID(nameof(HoldWhenFirstStopOccupied)), "發車前若偵測到首站（或軌交掉頭區）正被本線回程車或同軌車輛佔用，則暫緩出庫，避免新車進站與正在掉頭的車輛頂牛，無需刪車。" },
+
+                        { GetOptionLabelLocaleID(nameof(EnableSharedHubDispatch)), "啟用共享樞紐跨線智慧調度" },
+                        { GetOptionDescLocaleID(nameof(EnableSharedHubDispatch)), "自動識別共用同一座轉乘樞紐站的多條同類型路線（例如 4 條地鐵共用同站），綜合所有關聯路線路況錯峰放車、缺車優先，並在站台防串車時主動避讓關聯路線來車。" },
+                        { GetOptionLabelLocaleID(nameof(HubDispatchIntervalSeconds)), "共享樞紐跨線發車間隔（秒）" },
+                        { GetOptionDescLocaleID(nameof(HubDispatchIntervalSeconds)), "共用同一個樞紐的多條路線之間，兩次放行新車的最小間隔時間（即使來自不同車庫也會錯開；1 倍速下約 1 秒 = 60 模擬幀）。" },
+                        { GetOptionLabelLocaleID(nameof(HoldWhenHubCongested)), "樞紐咽喉壅塞時暫緩關聯路線發車" },
+                        { GetOptionDescLocaleID(nameof(HoldWhenHubCongested)), "偵測到共享樞紐周圍 150 公尺咽喉道岔區有任意關聯路線車輛持續受阻（排除等紅燈與正常停站）時，自動暫緩該樞紐所有關聯路線的新車出庫，待疏通後再放行。" },
 
                         { GetOptionLabelLocaleID(nameof(EnableStationUnbunching)), "啟用站台動態防串車" },
                         { GetOptionDescLocaleID(nameof(EnableStationUnbunching)), "車輛在途追近前車時，透過動態延長停站等待時間柔和拉開間隔，避免多輛車扎堆。" },
@@ -622,6 +658,7 @@ namespace StaggeredDispatch
                         { GetOptionTabLocaleID(kPerLineSection), "Per-Line Config" },
                         { GetOptionGroupLocaleID(kMainGroup), "Dispatch Settings" },
                         { GetOptionGroupLocaleID(kDepotGroup), "Depot & First-Stop Protection" },
+                        { GetOptionGroupLocaleID(kHubGroup), "Shared Hub Smart Dispatch" },
                         { GetOptionGroupLocaleID(kUnbunchGroup), "Dynamic Station Unbunching" },
                         { GetOptionGroupLocaleID(kMiscGroup), "Misc & Logging" },
                         { GetOptionGroupLocaleID(kPerLineSelectGroup), "Select Transit Line" },
@@ -648,6 +685,13 @@ namespace StaggeredDispatch
                         { GetOptionDescLocaleID(nameof(HoldWhenDepotExitCongested)), "Temporarily holds new dispatches from a depot when one of its vehicles is blocked near the depot exit (within 100 m, excluding red lights and station boarding)." },
                         { GetOptionLabelLocaleID(nameof(HoldWhenFirstStopOccupied)), "Hold When First Stop / Turnaround Is Occupied" },
                         { GetOptionDescLocaleID(nameof(HoldWhenFirstStopOccupied)), "Holds new dispatches while a returning vehicle or same-rail vehicle is occupying the line's first stop / turnaround area, preventing head-on jams without deleting vehicles." },
+
+                        { GetOptionLabelLocaleID(nameof(EnableSharedHubDispatch)), "Enable Shared Hub Smart Dispatch" },
+                        { GetOptionDescLocaleID(nameof(EnableSharedHubDispatch)), "Automatically detects transit hubs shared by 2+ lines of the same type (e.g., 4 metro lines sharing one station), coordinates cross-depot dispatch timing, prioritizes starved lines, and yields hub platforms to approaching peer lines." },
+                        { GetOptionLabelLocaleID(nameof(HubDispatchIntervalSeconds)), "Shared Hub Cross-Line Interval (Seconds)" },
+                        { GetOptionDescLocaleID(nameof(HubDispatchIntervalSeconds)), "Minimum interval between new vehicle dispatches across different lines sharing the same hub, even if dispatched from different depots (approx. 60 frames/sec at 1x speed)." },
+                        { GetOptionLabelLocaleID(nameof(HoldWhenHubCongested)), "Hold Dispatches When Hub Throat Is Congested" },
+                        { GetOptionDescLocaleID(nameof(HoldWhenHubCongested)), "Temporarily holds new dispatches for all lines sharing a hub when any peer-line vehicle is continuously blocked within 150 m of the hub throat (excluding red lights and station boarding)." },
 
                         { GetOptionLabelLocaleID(nameof(EnableStationUnbunching)), "Enable Dynamic Station Unbunching" },
                         { GetOptionDescLocaleID(nameof(EnableStationUnbunching)), "Gently extends station dwell time when a vehicle catches up too closely behind the preceding vehicle on the same line." },

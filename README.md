@@ -25,6 +25,10 @@ A native **Cities: Skylines II** mod for full-lifecycle transit spacing: stagger
   - **同车库跨线路错峰（默认开启）**：多条线路共用同一个车库时，不同线路之间也会保持最小出库间隔（`2 ~ 60` 秒，默认 `5` 秒）。
   - **车库出口拥堵暂缓（默认开启）**：车库出口 `100` 米内有本车库车辆持续被堵（排除等红灯、限速礼让与正常停站）时，暂缓该车库所有线路发车，出口疏通后恢复。
   - **首站 / 掉头站占用避让（默认开启）**：放车前自动检测首站（含轨交掉头区）是否正被本线回程车或同轨车辆占用，若占用则先留在车库里等待，彻底避免进站顶牛且无需删车。
+- **共享枢纽跨线智能调度（v1.3.0 新增，默认开启）**：
+  - 自动识别共用同一座换乘站/枢纽的多条同类型线路（例如 4 条地铁共用一个枢纽站，哪怕来自不同车辆段），无需手动绑定。
+  - 统一协调跨线发车间隔（`3 ~ 60` 秒，默认 `10` 秒），多线同时申请发车时优先放行车辆更少的线路。
+  - **枢纽咽喉拥堵暂缓**：枢纽周围 `150` 米咽喉区有任意关联线路车辆持续受阻时，暂缓关联线路继续出库；停站防串车时若关联线路来车靠近，也会提前腾出站台。
 - **站台动态防串车（默认开启）**：
   - 根据线路理论发车间隔与各站上次离站时间，发现后车追太近时柔和延长 `PublicTransport.m_DepartureFrame`（目标比例 `40% ~ 95%`，单站最长等待 `5 ~ 60` 秒）。
   - **防堵安全阀**：车辆满载（`Full`）、后方有车被挡住或同线后车即将进站时，**立即取消剩余等待提前发车**。
@@ -74,6 +78,10 @@ A native **Cities: Skylines II** mod for full-lifecycle transit spacing: stagger
   - **Cross-Line Shared Depot Staggering (Default On)**: Enforces a minimum dispatch interval (`2–60s`, default `5s`) across lines sharing the same depot.
   - **Depot Exit Congestion Hold (Default On)**: Holds dispatches from a depot when one of its vehicles is blocked within `100 m` of the depot exit (excluding red lights, speed limits, and station boarding).
   - **First-Stop / Turnaround Occupancy Hold (Default On)**: Holds new dispatches when a returning vehicle or same-rail vehicle is occupying the line's first stop / turnaround area, preventing head-on jams without deleting vehicles.
+- **Shared Hub Smart Dispatch (v1.3.0, Default On)**:
+  - Automatically discovers transit hubs/stations shared by 2+ lines of the same type (even when dispatched from different depots)—no manual grouping required.
+  - Coordinates cross-line hub intervals (`3–60s`, default `10s`) and prioritizes lines with fewer active vehicles when multiple lines request dispatches together.
+  - **Hub Throat Congestion Hold & Platform Yield**: Pauses dispatches for all peer lines when a peer vehicle is continuously blocked within `150 m` of the hub throat, and releases station unbunching holds early when a peer-line vehicle approaches.
 - **Dynamic Station Unbunching (Default On)**:
   - Compares actual stop departure headway against `TransportLine.m_VehicleInterval` and gently extends `PublicTransport.m_DepartureFrame` (`40%–95%` target headway, `5–60s` max hold).
   - **Safety Releases**: Releases immediately when `Full`, when a vehicle behind is blocked, or when another vehicle on the same line approaches the stop.

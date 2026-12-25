@@ -1,38 +1,39 @@
 <Publish>
 	<ModId Value="172011" />
 	<DisplayName Value="Staggered Dispatch" />
-	<ShortDescription Value="Full transit anti-bunching &amp; anti-jam mod: staggered dispatch, shared depot pacing, turnaround occupancy hold, dynamic station unbunching, and per-line config." />
+	<ShortDescription Value="Full transit anti-bunching &amp; anti-jam mod: staggered dispatch, shared depot &amp; shared hub smart pacing, turnaround hold, station unbunching, and per-line config." />
 	<LongDescription>
-StaggeredDispatch prevents transit vehicles from spawning simultaneously, jamming first-stop turnaround tracks, or bunching up on routes in Cities: Skylines II — with full per-line configuration in the Options menu.
+StaggeredDispatch prevents transit vehicles from spawning simultaneously, jamming multi-line hubs and turnaround tracks, or bunching up on routes in Cities: Skylines II — with full per-line configuration in the Options menu.
 
 ## Features
 - **Departure-Based Stop Trigger (Default)** or **Fixed Time Interval**: Waits until the previous vehicle finishes boarding/turning around and leaves the N-th stop (1-10 stops) before dispatching the next vehicle, or enforces a fixed cooldown (5-120s).
 - **Cross-Line Shared Depot Staggering &amp; Exit Congestion Hold**: Enforces a minimum interval (2-60s) across lines sharing the same depot and pauses dispatches when a depot vehicle is blocked within 100 m of the depot exit.
-- **First-Stop / Turnaround Occupancy Hold [New]**: Holds new dispatches while a returning or same-rail vehicle is occupying the line's first stop / turnaround area, preventing head-on jams without deleting vehicles.
-- **Dynamic Station Unbunching [New]**: Gently extends station dwell time when a vehicle catches up too closely behind the preceding vehicle, with automatic early release if full, blocking traffic behind, or another same-line vehicle approaches.
-- **Per-Line Independent Config [New]**: Configure individual transit lines directly in **Options -&gt; StaggeredDispatch -&gt; Per-Line Config** (live-effective, saved cleanly in `ModsData` without touching `.cok` save files).
+- **First-Stop / Turnaround Occupancy Hold**: Holds new dispatches while a returning or same-rail vehicle is occupying the line's first stop / turnaround area, preventing head-on jams without deleting vehicles.
+- **Shared Hub Smart Dispatch [New]**: Automatically detects stations/hubs shared by 2+ lines of the same type (even across different depots), coordinates cross-line dispatch timing (3-60s), holds dispatches when the hub throat (150 m) is congested, prioritizes vehicle-starved lines, and yields platforms early when peer lines approach.
+- **Dynamic Station Unbunching**: Gently extends station dwell time when a vehicle catches up too closely behind the preceding vehicle, with automatic early release if full, blocking traffic behind, or another line vehicle approaches.
+- **Per-Line Independent Config**: Configure individual transit lines directly in **Options -&gt; StaggeredDispatch -&gt; Per-Line Config** (live-effective, saved cleanly in `ModsData` without touching `.cok` save files).
 - **Multi-Language Support**: Built-in English, Simplified Chinese (zh-HANS), and Traditional Chinese (zh-HANT).
 
 ---
 
 ## 中文说明（错峰发车）
-全链路防扎堆、防顶牛、防串车：支持出库错峰、同车库跨线错峰、首站掉头避让、站台动态防串车与单线路独立配置。
+全链路防扎堆、防顶牛、防串车：支持出库错峰、同车库跨线错峰、共享枢纽跨线智能调度、首站掉头避让、站台动态防串车与单线路独立配置。
 - **离站触发 / 固定间隔**：上一班车完成上下客并**离开**第 N 站（1~10 站）后再放下一辆，或按固定秒数（5~120 秒）发车。
 - **同车库跨线路错峰 &amp; 出口拥堵暂缓**：共用车库的不同线路间错开出库（2~60 秒），车库出口 100 米内堵车时自动暂缓放行。
-- **首站 / 掉头站占用避让（新增）**：发车前检测首站及轨交掉头区是否被回程车或同轨车辆占用，避免新车进站顶牛，**无需删车**。
-- **站台动态防串车（新增）**：追近前车时柔和延长停站等待时间拉开间距；若满载、后方被堵或后车进站则立即提前放行。
-- **单线路独立配置（新增）**：在 **设置选项 -&gt; StaggeredDispatch -&gt; 单线路独立配置** 中直接按线路单独覆盖规则，实时生效、零存档污染。
+- **共享枢纽跨线智能调度（新增）**：自动识别共用同一座大站/枢纽的多条同类型线路（例如 4 条地铁共用同站，即使来自不同车辆段），统一错开出库时间（3~60 秒）、优先补给少车线路，枢纽 150 米咽喉道岔拥堵时自动暂缓关联线路发车，并在站台主动避让来车。
+- **首站 / 掉头站占用避让**：发车前检测首站及轨交掉头区是否被回程车或同轨车辆占用，避免新车进站顶牛，**无需删车**。
+- **站台动态防串车**：追近前车时柔和延长停站等待时间拉开间距；若满载、后方被堵或后车进站则立即提前放行。
+- **单线路独立配置**：在 **设置选项 -&gt; StaggeredDispatch -&gt; 单线路独立配置** 中直接按线路单独覆盖规则，实时生效、零存档污染。
 	</LongDescription>
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<Tag Value="Code Mod" />
 	<ForumLink Value="" />
-	<ModVersion Value="1.2.0" />
+	<ModVersion Value="1.3.0" />
 	<GameVersion Value="1.7.*" />
 	<ChangeLog>
-- Improved AutoByStops trigger to wait until the tracked vehicle completes boarding/turnaround and departs the stop.
-- Added First-Stop / Turnaround Occupancy Hold to prevent newly dispatched vehicles from jamming returning vehicles at Stop #1 without deleting any vehicles.
-- Added Dynamic Station Unbunching (adjustable target headway %, max dwell time, and early release when full, blocking traffic behind, or another vehicle approaches).
-- Added Per-Line Independent Config tab in Options UI with live-effective overrides saved safely per city in ModsData\StaggeredDispatch\LineOverrides.json.
+- Added Shared Hub Smart Dispatch: automatically discovers stations/hubs shared by 2+ lines of the same type, coordinates cross-depot dispatch intervals, pauses dispatches during hub throat congestion (150 m), prioritizes lines with fewer vehicles, and releases station unbunching holds early when peer-line vehicles approach.
+- Increased rail spawn-wait timeout to 1200 frames to prevent duplicate dispatches during long metro/train pathfinding.
+- Added Shared Hub Smart Dispatch settings group with zh-HANS, zh-HANT, and en-US localization.
 	</ChangeLog>
 	<ExternalLink Type="github" Url="https://github.com/Hydrooxzgen/StaggeredDispatch" />
 </Publish>

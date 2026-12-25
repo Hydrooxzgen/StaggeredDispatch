@@ -49,10 +49,11 @@ namespace StaggeredDispatch
             updateSystem.UpdateBefore<StaggeredDispatchSystem, TransportVehicleDispatchSystem>(SystemUpdatePhase.GameSimulation);
 
             Log.Info(
-                $"StaggeredDispatch v1.2.0 ({(IsLocalDevBuild ? "Dev" : "Paradox")}) loaded (Enabled={ActiveSetting.Enabled}, Mode={ActiveSetting.Mode}, " +
+                $"StaggeredDispatch v1.3.0 ({(IsLocalDevBuild ? "Dev" : "Paradox")}) loaded (Enabled={ActiveSetting.Enabled}, Mode={ActiveSetting.Mode}, " +
                 $"Stops={ActiveSetting.StopsBeforeNextDispatch}, Interval={ActiveSetting.DispatchIntervalSeconds}s, " +
                 $"DepotStagger={ActiveSetting.EnableDepotStagger}, DepotInterval={ActiveSetting.DepotDispatchIntervalSeconds}s, " +
                 $"DepotCongestionHold={ActiveSetting.HoldWhenDepotExitCongested}, FirstStopHold={ActiveSetting.HoldWhenFirstStopOccupied}, " +
+                $"HubDispatch={ActiveSetting.EnableSharedHubDispatch}, HubInterval={ActiveSetting.HubDispatchIntervalSeconds}s, HubCongestionHold={ActiveSetting.HoldWhenHubCongested}, " +
                 $"Unbunching={ActiveSetting.EnableStationUnbunching}, LineOverrides={LineStore.TotalOverrideCount}).");
         }
 

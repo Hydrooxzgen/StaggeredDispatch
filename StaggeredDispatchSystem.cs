@@ -38,6 +38,17 @@ namespace StaggeredDispatch
         public readonly HashSet<Entity> KnownVehicles = new HashSet<Entity>();
     }
 
+    internal sealed class SharedHubInfo
+    {
+        public Entity HubEntity;
+        public TransportType TransportType;
+        public float3 Position;
+        public uint LastAllowFrame;
+        public bool IsCongested;
+        public int BlockedVehicleCount;
+        public readonly HashSet<Entity> Routes = new HashSet<Entity>();
+    }
+
     internal sealed class VehicleBoardingState
     {
         public Entity Route;
@@ -51,21 +62,25 @@ namespace StaggeredDispatch
     /// Runs before <see cref="TransportVehicleDispatchSystem"/> to handle:
     /// 1) Per-line dispatch throttling (departure-based stop counting or fixed interval, with per-line overrides),
     /// 2) Shared depot cross-line staggering and depot-exit congestion hold,
-    /// 3) First-stop / turnaround occupancy hold without deleting vehicles, and
-    /// 4) Dynamic station unbunching via <see cref="PublicTransport.m_DepartureFrame"/>.
+    /// 3) First-stop / turnaround occupancy hold without deleting vehicles,
+    /// 4) Shared transit hub smart dispatch (cross-depot pacing, throat congestion hold, starved-line priority), and
+    /// 5) Dynamic station unbunching via <see cref="PublicTransport.m_DepartureFrame"/>.
     /// </summary>
     public partial class StaggeredDispatchSystem : GameSystemBase
     {
         private const uint SpawnGraceFrames = 120;
         private const uint SpawnTimeoutFrames = 600;
+        private const uint RailSpawnTimeoutFrames = 1200;
         private const uint PeriodicScanIntervalFrames = 30;
         private const uint SnapshotRefreshIntervalFrames = 60;
         private const uint CongestionConfirmFrames = 180;
         private const float MaxStationarySpeedSq = 0.25f;
         private const float DepotExitRadiusSq = 100f * 100f;
+        private const float HubThroatRadiusSq = 150f * 150f;
         private const float SameLineFirstStopRadiusSq = 80f * 80f;
         private const float RailFirstStopRadiusSq = 60f * 60f;
         private const float ApproachingStopRadiusSq = 60f * 60f;
+        private const float HubApproachingStopRadiusSq = 80f * 80f;
 
         private readonly Dictionary<Entity, RouteDispatchState> _routeStates = new Dictionary<Entity, RouteDispatchState>();
         private readonly List<Entity> _deadKeys = new List<Entity>();
@@ -79,6 +94,17 @@ namespace StaggeredDispatch
         private readonly List<Entity> _staleVehicles = new List<Entity>();
 
         private readonly List<Entity> _activeRailVehicles = new List<Entity>();
+        private readonly List<(Entity Controller, Entity Route, float3 Position, bool IsBoarding)> _activeTransitVehicles =
+            new List<(Entity Controller, Entity Route, float3 Position, bool IsBoarding)>();
+        private readonly Dictionary<(Entity Hub, TransportType Type), SharedHubInfo> _sharedHubs =
+            new Dictionary<(Entity Hub, TransportType Type), SharedHubInfo>();
+        private readonly Dictionary<Entity, List<(Entity Hub, TransportType Type)>> _routeToHubs =
+            new Dictionary<Entity, List<(Entity Hub, TransportType Type)>>();
+        private readonly Dictionary<(Entity Hub, TransportType Type), uint> _hubLastAllowFrameCache =
+            new Dictionary<(Entity Hub, TransportType Type), uint>();
+        private readonly HashSet<(Entity Hub, TransportType Type)> _prevCongestedHubs =
+            new HashSet<(Entity Hub, TransportType Type)>();
+
         private readonly Dictionary<Entity, VehicleBoardingState> _boardingStates = new Dictionary<Entity, VehicleBoardingState>();
         private readonly Dictionary<(Entity Route, Entity Stop), uint> _stopLastDepartureFrame =
             new Dictionary<(Entity Route, Entity Stop), uint>();
@@ -261,6 +287,11 @@ namespace StaggeredDispatch
             _currentlyBlockedVehicles.Clear();
             _staleVehicles.Clear();
             _activeRailVehicles.Clear();
+            _activeTransitVehicles.Clear();
+            _sharedHubs.Clear();
+            _routeToHubs.Clear();
+            _hubLastAllowFrameCache.Clear();
+            _prevCongestedHubs.Clear();
             _boardingStates.Clear();
             _stopLastDepartureFrame.Clear();
             _activePublicTransportSet.Clear();
@@ -339,24 +370,143 @@ namespace StaggeredDispatch
             }
 
             store.UpdateLineSnapshots(snapshots);
+            RebuildSharedHubGraph();
+        }
+
+        private void RebuildSharedHubGraph()
+        {
+            _sharedHubs.Clear();
+            _routeToHubs.Clear();
+
+            if (_routeLineQuery.IsEmptyIgnoreFilter)
+                return;
+
+            var candidateHubs = new Dictionary<(Entity Hub, TransportType Type), SharedHubInfo>();
+            using var routes = _routeLineQuery.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < routes.Length; i++)
+            {
+                Entity route = routes[i];
+                if (!EntityManager.Exists(route) || !EntityManager.HasBuffer<RouteWaypoint>(route))
+                    continue;
+
+                TransportType type = GetRouteTransportType(route);
+                if (type == TransportType.None)
+                    continue;
+
+                var waypoints = EntityManager.GetBuffer<RouteWaypoint>(route);
+                for (int j = 0; j < waypoints.Length; j++)
+                {
+                    Entity wp = waypoints[j].m_Waypoint;
+                    if (wp == Entity.Null || !EntityManager.Exists(wp))
+                        continue;
+
+                    Entity hub = ResolveWaypointHub(wp);
+                    if (hub == Entity.Null)
+                        continue;
+
+                    var key = (hub, type);
+                    if (!candidateHubs.TryGetValue(key, out var info))
+                    {
+                        float3 pos = default;
+                        if (EntityManager.HasComponent<Transform>(hub))
+                        {
+                            pos = EntityManager.GetComponentData<Transform>(hub).m_Position;
+                        }
+                        else if (EntityManager.HasComponent<RoutePosition>(wp))
+                        {
+                            pos = EntityManager.GetComponentData<RoutePosition>(wp).m_Position;
+                        }
+
+                        _hubLastAllowFrameCache.TryGetValue(key, out uint lastAllow);
+                        info = new SharedHubInfo
+                        {
+                            HubEntity = hub,
+                            TransportType = type,
+                            Position = pos,
+                            LastAllowFrame = lastAllow
+                        };
+                        candidateHubs[key] = info;
+                    }
+
+                    info.Routes.Add(route);
+                }
+            }
+
+            foreach (var kvp in candidateHubs)
+            {
+                if (kvp.Value.Routes.Count < 2)
+                    continue;
+
+                _sharedHubs[kvp.Key] = kvp.Value;
+                foreach (Entity route in kvp.Value.Routes)
+                {
+                    if (!_routeToHubs.TryGetValue(route, out var list))
+                    {
+                        list = new List<(Entity Hub, TransportType Type)>();
+                        _routeToHubs[route] = list;
+                    }
+                    list.Add(kvp.Key);
+                }
+            }
+        }
+
+        private Entity ResolveWaypointHub(Entity waypoint)
+        {
+            if (!EntityManager.HasComponent<Connected>(waypoint))
+                return Entity.Null;
+
+            Entity connected = EntityManager.GetComponentData<Connected>(waypoint).m_Connected;
+            if (connected == Entity.Null || !EntityManager.Exists(connected))
+                return Entity.Null;
+
+            Entity current = connected;
+            for (int depth = 0; depth < 4; depth++)
+            {
+                if (!EntityManager.HasComponent<Owner>(current))
+                    break;
+
+                Entity owner = EntityManager.GetComponentData<Owner>(current).m_Owner;
+                if (owner == Entity.Null || !EntityManager.Exists(owner) || owner == current)
+                    break;
+
+                current = owner;
+            }
+
+            return current;
         }
 
         private void ScanTransitVehicles(uint frameIndex, Setting setting)
         {
             bool checkDepotCongestion = setting.EnableDepotStagger && setting.HoldWhenDepotExitCongested;
+            bool checkHubCongestion = setting.EnableSharedHubDispatch && setting.HoldWhenHubCongested && _sharedHubs.Count > 0;
+
             _prevCongestedDepots.Clear();
             foreach (Entity prevDepot in _congestedDepots)
             {
                 _prevCongestedDepots.Add(prevDepot);
             }
             _congestedDepots.Clear();
+
+            _prevCongestedHubs.Clear();
+            foreach (var kvp in _sharedHubs)
+            {
+                if (kvp.Value.IsCongested)
+                {
+                    _prevCongestedHubs.Add(kvp.Key);
+                }
+                kvp.Value.IsCongested = false;
+                kvp.Value.BlockedVehicleCount = 0;
+            }
+
             _currentlyBlockedVehicles.Clear();
             _activeRailVehicles.Clear();
+            _activeTransitVehicles.Clear();
 
-            if (!checkDepotCongestion)
+            if (!checkDepotCongestion && !checkHubCongestion)
             {
                 _vehicleBlockedSinceFrame.Clear();
                 _prevCongestedDepots.Clear();
+                _prevCongestedHubs.Clear();
             }
 
             if (!_transitVehicleQuery.IsEmptyIgnoreFilter)
@@ -366,13 +516,25 @@ namespace StaggeredDispatch
                 {
                     Entity entity = entities[i];
                     Entity controller = ResolveController(entity);
+                    bool isController = entity == controller;
+                    bool isBoarding = IsBoarding(controller);
 
-                    if (entity == controller && EntityManager.HasComponent<Train>(entity))
+                    if (isController && EntityManager.HasComponent<Train>(entity))
                     {
                         _activeRailVehicles.Add(entity);
                     }
 
-                    if (!checkDepotCongestion)
+                    Entity currentRoute = isController && EntityManager.HasComponent<CurrentRoute>(entity)
+                        ? EntityManager.GetComponentData<CurrentRoute>(entity).m_Route
+                        : Entity.Null;
+
+                    float3 vehiclePos = EntityManager.GetComponentData<Transform>(entity).m_Position;
+                    if (isController && currentRoute != Entity.Null)
+                    {
+                        _activeTransitVehicles.Add((entity, currentRoute, vehiclePos, isBoarding));
+                    }
+
+                    if (!checkDepotCongestion && !checkHubCongestion)
                         continue;
 
                     Blocker blocker = EntityManager.GetComponentData<Blocker>(entity);
@@ -391,16 +553,36 @@ namespace StaggeredDispatch
                     if (math.lengthsq(moving.m_Velocity) > MaxStationarySpeedSq)
                         continue;
 
-                    if (IsBoarding(controller))
+                    if (isBoarding)
                         continue;
 
-                    Entity depot = GetVehicleDepot(controller);
-                    if (depot == Entity.Null || !EntityManager.HasComponent<Transform>(depot))
-                        continue;
+                    Entity depot = checkDepotCongestion ? GetVehicleDepot(controller) : Entity.Null;
+                    bool nearDepotExit = depot != Entity.Null &&
+                                         EntityManager.HasComponent<Transform>(depot) &&
+                                         math.distancesq(vehiclePos, EntityManager.GetComponentData<Transform>(depot).m_Position) <= DepotExitRadiusSq;
 
-                    float3 vehiclePos = EntityManager.GetComponentData<Transform>(entity).m_Position;
-                    float3 depotPos = EntityManager.GetComponentData<Transform>(depot).m_Position;
-                    if (math.distancesq(vehiclePos, depotPos) > DepotExitRadiusSq)
+                    Entity controllerRoute = currentRoute != Entity.Null
+                        ? currentRoute
+                        : (EntityManager.HasComponent<CurrentRoute>(controller)
+                            ? EntityManager.GetComponentData<CurrentRoute>(controller).m_Route
+                            : Entity.Null);
+
+                    bool nearSharedHub = false;
+                    List<(Entity Hub, TransportType Type)> vehicleHubs = null;
+                    if (checkHubCongestion && controllerRoute != Entity.Null && _routeToHubs.TryGetValue(controllerRoute, out vehicleHubs))
+                    {
+                        for (int h = 0; h < vehicleHubs.Count; h++)
+                        {
+                            if (_sharedHubs.TryGetValue(vehicleHubs[h], out var hubInfo) &&
+                                math.distancesq(vehiclePos, hubInfo.Position) <= HubThroatRadiusSq)
+                            {
+                                nearSharedHub = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!nearDepotExit && !nearSharedHub)
                         continue;
 
                     _currentlyBlockedVehicles.Add(controller);
@@ -412,15 +594,39 @@ namespace StaggeredDispatch
 
                     if (frameIndex - blockedSince >= CongestionConfirmFrames)
                     {
-                        if (_congestedDepots.Add(depot) && setting.DebugLogging && !_prevCongestedDepots.Contains(depot))
+                        if (nearDepotExit)
                         {
-                            Mod.Log.Info($"Detected congestion near depot {depot.Index}:{depot.Version} exit (vehicle {controller.Index}:{controller.Version}, blockerType={blocker.m_Type}).");
+                            if (_congestedDepots.Add(depot) && setting.DebugLogging && !_prevCongestedDepots.Contains(depot))
+                            {
+                                Mod.Log.Info($"Detected congestion near depot {depot.Index}:{depot.Version} exit (vehicle {controller.Index}:{controller.Version}, blockerType={blocker.m_Type}).");
+                            }
+                        }
+
+                        if (nearSharedHub && vehicleHubs != null)
+                        {
+                            for (int h = 0; h < vehicleHubs.Count; h++)
+                            {
+                                var hubKey = vehicleHubs[h];
+                                if (_sharedHubs.TryGetValue(hubKey, out var hubInfo) &&
+                                    math.distancesq(vehiclePos, hubInfo.Position) <= HubThroatRadiusSq)
+                                {
+                                    hubInfo.BlockedVehicleCount++;
+                                    if (!hubInfo.IsCongested)
+                                    {
+                                        hubInfo.IsCongested = true;
+                                        if (setting.DebugLogging && !_prevCongestedHubs.Contains(hubKey))
+                                        {
+                                            Mod.Log.Info($"Detected congestion at shared hub {hubKey.Hub.Index} ({hubKey.Type}, routes={hubInfo.Routes.Count}) throat (vehicle {controller.Index}:{controller.Version}, blockerType={blocker.m_Type}).");
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            if (checkDepotCongestion && _vehicleBlockedSinceFrame.Count > 0)
+            if ((checkDepotCongestion || checkHubCongestion) && _vehicleBlockedSinceFrame.Count > 0)
             {
                 _staleVehicles.Clear();
                 foreach (Entity tracked in _vehicleBlockedSinceFrame.Keys)
@@ -583,7 +789,9 @@ namespace StaggeredDispatch
                     bool releaseEarly = isFull;
                     if (!releaseEarly && setting.UnbunchingReleaseWhenBlocked)
                     {
-                        if (IsVehicleOrLayoutBlocked(v) || IsSameLineVehicleApproachingStop(route, v, target))
+                        if (IsVehicleOrLayoutBlocked(v) ||
+                            IsSameLineVehicleApproachingStop(route, v, target) ||
+                            (setting.EnableSharedHubDispatch && IsHubPeerVehicleApproachingStop(route, v, target)))
                         {
                             releaseEarly = true;
                         }
@@ -716,6 +924,38 @@ namespace StaggeredDispatch
             return false;
         }
 
+        private bool IsHubPeerVehicleApproachingStop(Entity route, Entity holdingVehicle, Entity stop)
+        {
+            if (!_routeToHubs.TryGetValue(route, out var hubs) || !EntityManager.HasComponent<RoutePosition>(stop))
+                return false;
+
+            float3 stopPos = EntityManager.GetComponentData<RoutePosition>(stop).m_Position;
+            for (int vIdx = 0; vIdx < _activeTransitVehicles.Count; vIdx++)
+            {
+                var other = _activeTransitVehicles[vIdx];
+                if (other.Controller == holdingVehicle || other.Route == route || other.IsBoarding)
+                    continue;
+
+                bool sharesHub = false;
+                for (int h = 0; h < hubs.Count; h++)
+                {
+                    if (_sharedHubs.TryGetValue(hubs[h], out var hubInfo) && hubInfo.Routes.Contains(other.Route))
+                    {
+                        sharesHub = true;
+                        break;
+                    }
+                }
+
+                if (!sharesHub)
+                    continue;
+
+                if (math.distancesq(other.Position, stopPos) <= HubApproachingStopRadiusSq)
+                    return true;
+            }
+
+            return false;
+        }
+
         private void UpdateTrackedRoutes(uint frameIndex, bool debugLog)
         {
             _deadKeys.Clear();
@@ -747,8 +987,9 @@ namespace StaggeredDispatch
                 if (state.WaitingForSpawn)
                 {
                     uint waitElapsed = frameIndex - state.LastAllowFrame;
+                    uint timeoutFrames = IsRailTransport(state.TransportType) ? RailSpawnTimeoutFrames : SpawnTimeoutFrames;
                     bool requestGone = state.AllowedRequest != Entity.Null && !EntityManager.Exists(state.AllowedRequest);
-                    if ((requestGone && waitElapsed > SpawnGraceFrames) || waitElapsed > SpawnTimeoutFrames)
+                    if ((requestGone && waitElapsed > SpawnGraceFrames) || waitElapsed > timeoutFrames)
                     {
                         state.WaitingForSpawn = false;
                         state.AllowedRequest = Entity.Null;
@@ -1126,12 +1367,30 @@ namespace StaggeredDispatch
             bool allowFirst = setting.AllowFirstVehicleImmediately;
             bool debugLog = setting.DebugLogging;
             uint depotCooldown = (uint)Math.Max(120, setting.DepotDispatchIntervalSeconds * 60);
+            uint hubCooldown = (uint)Math.Max(180, setting.HubDispatchIntervalSeconds * 60);
 
             using var entities = _requestQuery.ToEntityArray(Allocator.Temp);
             using var requests = _requestQuery.ToComponentDataArray<TransportVehicleRequest>(Allocator.Temp);
 
-            for (int i = 0; i < entities.Length; i++)
+            int[] order = new int[entities.Length];
+            for (int i = 0; i < order.Length; i++)
             {
+                order[i] = i;
+            }
+
+            if (order.Length > 1)
+            {
+                Array.Sort(order, (a, b) =>
+                {
+                    int ca = GetRouteVehicleCountSafe(requests[a].m_Route);
+                    int cb = GetRouteVehicleCountSafe(requests[b].m_Route);
+                    return ca.CompareTo(cb);
+                });
+            }
+
+            for (int idx = 0; idx < order.Length; idx++)
+            {
+                int i = order[idx];
                 Entity reqEntity = entities[i];
                 if (!EntityManager.Exists(reqEntity))
                     continue;
@@ -1255,6 +1514,31 @@ namespace StaggeredDispatch
                     }
                 }
 
+                List<(Entity Hub, TransportType Type)> routeHubs = null;
+                if (shouldAllow && setting.EnableSharedHubDispatch && _routeToHubs.TryGetValue(route, out routeHubs))
+                {
+                    for (int h = 0; h < routeHubs.Count; h++)
+                    {
+                        var hubKey = routeHubs[h];
+                        if (!_sharedHubs.TryGetValue(hubKey, out var hubInfo))
+                            continue;
+
+                        if (setting.HoldWhenHubCongested && hubInfo.IsCongested)
+                        {
+                            shouldAllow = false;
+                            reason = $"hub_congested hub={hubKey.Hub.Index} blocked={hubInfo.BlockedVehicleCount}";
+                            break;
+                        }
+
+                        if (hubInfo.LastAllowFrame > 0 && frameIndex - hubInfo.LastAllowFrame < hubCooldown)
+                        {
+                            shouldAllow = false;
+                            reason = $"hub_cooldown hub={hubKey.Hub.Index} elapsed={frameIndex - hubInfo.LastAllowFrame}/{hubCooldown}";
+                            break;
+                        }
+                    }
+                }
+
                 if (shouldAllow)
                 {
                     state.Initialized = true;
@@ -1277,6 +1561,19 @@ namespace StaggeredDispatch
                         _typeLastAllowFrame[state.TransportType] = frameIndex;
                     }
 
+                    if (routeHubs != null)
+                    {
+                        for (int h = 0; h < routeHubs.Count; h++)
+                        {
+                            var hubKey = routeHubs[h];
+                            if (_sharedHubs.TryGetValue(hubKey, out var hubInfo))
+                            {
+                                hubInfo.LastAllowFrame = frameIndex;
+                            }
+                            _hubLastAllowFrameCache[hubKey] = frameIndex;
+                        }
+                    }
+
                     if (debugLog)
                     {
                         Mod.Log.Info($"Allowing dispatch ({effective.Mode}, {reason}) for route {route.Index}:{route.Version} [{state.LineKey}] at frame {frameIndex} (vehicles={currentVehicles}).");
@@ -1287,6 +1584,14 @@ namespace StaggeredDispatch
                     DeferRequest(reqEntity, route, frameIndex, $"{effective.Mode}, {reason}", currentVehicles, debugLog);
                 }
             }
+        }
+
+        private int GetRouteVehicleCountSafe(Entity route)
+        {
+            if (route == Entity.Null || !EntityManager.Exists(route) || !EntityManager.HasBuffer<RouteVehicle>(route))
+                return int.MaxValue;
+
+            return EntityManager.GetBuffer<RouteVehicle>(route).Length;
         }
 
         private void DeferRequest(
